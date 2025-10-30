@@ -1,0 +1,20 @@
+apiVersion: v2
+appVersion: v1.13.0-alpha.3-cw
+dependencies:
+- condition: mariadb.enabled
+  name: mariadb
+  repository: https://charts.bitnami.com/bitnami
+  version: 11.x.x
+- condition: redis.enabled
+  name: redis
+  repository: https://charts.bitnami.com/bitnami
+  version: 16.x.x
+- name: common
+  repository: https://charts.bitnami.com/bitnami
+  version: 1.15.2
+description: BK-IAM is a centralized permission management service provided by The
+  Tencent BlueKing, which supports access to permission control of SaaS and enterprise
+  third-party systems, as well as fine-grained permission management.
+name: bkiam
+type: application
+version: 1.13.0-alpha.3-cw

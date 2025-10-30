@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ template "bkiam.fullname" . }}-dbconfig
+  labels: {{- include "common.labels.standard" . | nindent 4 }}
+    app.kubernetes.io/component: migration
+    {{- if .Values.commonLabels }}
+    {{- include "common.tplvalues.render" ( dict "value" .Values.commonLabels "context" $ ) | nindent 4 }}
+    {{- end }}
+  {{- if .Values.commonAnnotations }}
+  annotations: {{- include "common.tplvalues.render" ( dict "value" .Values.commonAnnotations "context" $ ) | nindent 4 }}
+  {{- end }}
+data:
+  dbconfig.yml: |
+    production:
+        dialect: mysql
+        dir: /app/sql
+        {{- if and (not .Values.mariadb.enabled) .Values.externalDatabase.default.tls.enabled }}
+        datasource: ${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_NAME}?parseTime=true&tls=custom
+        tls:
+          ca: "{{ .Values.externalDatabase.default.tls.mountPath }}/{{ .Values.externalDatabase.default.tls.certCAFilename }}"
+          {{- if .Values.externalDatabase.default.tls.certFilename }}
+          cert: "{{ .Values.externalDatabase.default.tls.mountPath }}/{{ .Values.externalDatabase.default.tls.certFilename }}"
+          {{- end }}
+          {{- if .Values.externalDatabase.default.tls.certKeyFilename }}
+          key: "{{ .Values.externalDatabase.default.tls.mountPath }}/{{ .Values.externalDatabase.default.tls.certKeyFilename }}"
+          {{- end }}
+          insecureSkipVerify: {{ .Values.externalDatabase.default.tls.insecureSkipVerify }}
+        {{- else }}
+        datasource: ${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_NAME}?parseTime=true
+        {{- end }}

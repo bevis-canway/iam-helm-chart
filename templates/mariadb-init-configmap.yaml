@@ -1,0 +1,74 @@
+{{- if .Values.mariadb.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Chart.Name }}-mariadb-init
+  labels: {{- include "common.labels.standard" . | nindent 4 }}
+    {{- if .Values.commonLabels }}
+    {{- include "common.tplvalues.render" ( dict "value" .Values.commonLabels "context" $ ) | nindent 4 }}
+    {{- end }}
+  {{- if .Values.commonAnnotations }}
+  annotations: {{- include "common.tplvalues.render" ( dict "value" .Values.commonAnnotations "context" $ ) | nindent 4 }}
+  {{- end }}
+data:
+  init.sql: |-
+    CREATE DATABASE IF NOT EXISTS `open_paas` DEFAULT CHARACTER SET utf8 COLLATE utf8_general_ci;
+
+    CREATE TABLE IF NOT EXISTS `open_paas`.`esb_app_account` (
+      `id` int(11) NOT NULL AUTO_INCREMENT,
+      `app_code` varchar(30) NOT NULL,
+      `app_token` varchar(128) NOT NULL,
+      `introduction` longtext NOT NULL,
+      `created_time` datetime NOT NULL,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `app_code` (`app_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+    CREATE TABLE IF NOT EXISTS `open_paas`.`paas_app` (
+      `id` int(11) NOT NULL AUTO_INCREMENT,
+      `name` varchar(20) NOT NULL,
+      `code` varchar(30) NOT NULL,
+      `introduction` longtext NOT NULL,
+      `creater` varchar(20) DEFAULT NULL,
+      `created_date` datetime DEFAULT NULL,
+      `state` smallint(6) NOT NULL,
+      `is_already_test` tinyint(1) NOT NULL,
+      `is_already_online` tinyint(1) NOT NULL,
+      `first_test_time` datetime DEFAULT NULL,
+      `first_online_time` datetime DEFAULT NULL,
+      `language` varchar(50) DEFAULT NULL,
+      `auth_token` varchar(36) DEFAULT NULL,
+      `tags_id` int(11) DEFAULT NULL,
+      `deploy_token` longtext,
+      `is_use_celery` tinyint(1) NOT NULL,
+      `is_use_celery_beat` tinyint(1) NOT NULL,
+      `is_saas` tinyint(1) NOT NULL,
+      `logo` varchar(100) DEFAULT NULL,
+      `height` int(11) DEFAULT NULL,
+      `is_max` tinyint(1) NOT NULL,
+      `is_resize` tinyint(1) NOT NULL,
+      `is_setbar` tinyint(1) NOT NULL,
+      `use_count` int(11) NOT NULL,
+      `width` int(11) DEFAULT NULL,
+      `external_url` varchar(255) DEFAULT NULL,
+      `is_default` tinyint(1) NOT NULL,
+      `is_sysapp` tinyint(1) NOT NULL,
+      `is_third` tinyint(1) NOT NULL,
+      `is_platform` tinyint(1) NOT NULL,
+      `is_lapp` tinyint(1) NOT NULL,
+      `is_display` tinyint(1) NOT NULL,
+      `open_mode` varchar(20) NOT NULL,
+      `introduction_en` longtext,
+      `name_en` varchar(30) DEFAULT NULL,
+      `visiable_labels` varchar(1024) DEFAULT NULL,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `name` (`name`),
+      UNIQUE KEY `code` (`code`),
+      KEY `paas_app_d5240003` (`created_date`),
+      KEY `paas_app_3b388eec` (`first_test_time`),
+      KEY `paas_app_8d005fb8` (`first_online_time`),
+      KEY `paas_app_8f9ab750` (`tags_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+    GRANT ALL PRIVILEGES ON `open_paas`.* TO `{{ .Values.mariadb.auth.username }}`@'%';
+{{- end -}}

@@ -1,0 +1,177 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ template "bkiam.fullname" . }}-config
+  labels: {{- include "common.labels.standard" . | nindent 4 }}
+    {{- if .Values.commonLabels }}
+    {{- include "common.tplvalues.render" ( dict "value" .Values.commonLabels "context" $ ) | nindent 4 }}
+    {{- end }}
+  {{- if .Values.commonAnnotations }}
+  annotations: {{- include "common.tplvalues.render" ( dict "value" .Values.commonAnnotations "context" $ ) | nindent 4 }}
+  {{- end }}
+data:
+  config.yaml: |-
+    debug: {{ .Values.debug }}
+    server:
+      host: 
+      port: 5000
+
+      readTimeout: 300
+      writeTimeout: 300
+      idleTimeout: 180
+
+    sentry:
+      {{- if .Values.sentryDsn }}
+      enable: true
+      {{- else }}
+      enable: false
+      {{- end }}
+      dsn: "{{ .Values.sentryDsn }}"
+
+    # use comma ”,“ separated when multiple app_code
+    superAppCode: "{{ .Values.superAppCode }}"
+
+    securityAuditAppCode: "{{ .Values.securityAuditAppCode }}"
+
+    bkAppCode: "{{ .Values.appCode }}"
+    bkAppSecret: "{{ .Values.appSecret }}"
+    enableBkAuth: {{ .Values.enableBkAuth }}
+
+    cryptos:
+      apigateway_public_key:
+        {{- if .Values.bkApigatewayPublicKey }}
+        key: |-
+          {{- .Values.bkApigatewayPublicKey | b64dec | nindent 10 }}
+        {{- else }}
+        key: ""
+        {{- end }}
+
+    # if cache the policy in redis, for better performance
+    # will turn on by default
+    policyCache:
+      disabled: false
+      expirationDays: 7
+
+    worker:
+      {{- toYaml .Values.worker | nindent 6 }}
+
+    databases:
+      - id: "iam"
+        host: "{{ template "bkiam.databaseHost" . }}"
+        port: {{ template "bkiam.databasePort" . }}
+        user: "{{ template "bkiam.databaseUser" . }}"
+        password: "{{ template "bkiam.databasePassword" . }}"
+        name: "{{ template "bkiam.databaseName" . }}"
+        maxOpenConns: 1000
+        maxIdleConns: 100
+        connMaxLifetimeSecond: 300
+        {{- $databaseTLSConfig := include "bkiam.databaseTLSConfig" . -}}
+        {{- with $databaseTLSConfig }}
+          {{- . | trim | nindent 8 }}
+        {{- end }}
+      {{- if not .Values.enableBkAuth }}
+      - id: "open_paas"
+        host: "{{ template "bkiam.openPaas.databaseHost" . }}"
+        port: {{ template "bkiam.openPaas.databasePort" . }}
+        user: "{{ template "bkiam.openPaas.databaseUser" . }}"
+        password: "{{ template "bkiam.openPaas.databasePassword" . }}"
+        name: "{{ template "bkiam.openPaas.databaseName" . }}"
+      {{- end }}
+
+    redis:
+      - id: "cache"
+      {{- if and (not .Values.redis.enabled) .Values.externalRedis.default.sentinel.enabled }}
+        type: "sentinel"
+      {{- else }}
+        type: "standalone"
+      {{- end }}
+        addr: "{{ template "bkiam.redis.default.host" . }}:{{ template "bkiam.redis.default.port" . }}"
+        password: "{{ template "bkiam.redis.default.password" . }}"
+        db: {{ template "bkiam.redis.default.db" . }}
+        poolSize: {{ template "bkiam.redis.default.poolSize" . }}
+        dialTimeout: 3
+        readTimeout: 1
+        writeTimeout: 1
+        {{- if and (not .Values.redis.enabled) .Values.externalRedis.default.sentinel.enabled }}
+        sentinelAddr: "{{ .Values.externalRedis.default.sentinel.hosts }}"
+        masterName: "{{ .Values.externalRedis.default.sentinel.masterSet }}"
+        sentinelPassword: "{{ .Values.externalRedis.default.sentinel.password }}"
+        {{- else }}
+        sentinelAddr: ""
+        masterName: ""
+        sentinelPassword: ""
+        {{- end }}
+        {{- $defaultRedisTLS := include "bkiam.redis.default.tls" . -}}
+        {{- with $defaultRedisTLS }}
+          {{- . | trim | nindent 8 }}
+        {{- end }}
+      - id: "mq"
+      {{- if and (not .Values.redis.enabled) .Values.externalRedis.mq.sentinel.enabled }}
+        type: "sentinel"
+      {{- else }}
+        type: "standalone"
+      {{- end }}
+        addr: "{{ template "bkiam.redis.mq.host" . }}:{{ template "bkiam.redis.mq.port" . }}"
+        password: "{{ template "bkiam.redis.mq.password" . }}"
+        db: {{ template "bkiam.redis.mq.db" . }}
+        poolSize: {{ template "bkiam.redis.mq.poolSize" . }}
+        dialTimeout: 3
+        readTimeout: 1
+        writeTimeout: 1
+        {{- if and (not .Values.redis.enabled) .Values.externalRedis.mq.sentinel.enabled }}
+        sentinelAddr: "{{ .Values.externalRedis.mq.sentinel.hosts }}"
+        masterName: "{{ .Values.externalRedis.mq.sentinel.masterSet }}"
+        sentinelPassword: "{{ .Values.externalRedis.mq.sentinel.password }}"
+        {{- else }}
+        sentinelAddr: ""
+        masterName: ""
+        sentinelPassword: ""
+        {{- end }}
+        {{- $mqRedisTLS := include "bkiam.redis.mq.tls" . -}}
+        {{- with $mqRedisTLS }}
+          {{- . | trim | nindent 8 }}
+        {{- end }}
+
+    {{- if .Values.enableBkAuth }}
+    hosts:
+      - id: "bkauth"
+        addr: "{{ .Values.bkAuthApiUrl }}"
+    {{- end }}
+
+    switch:
+      disable_create_system_client_validation: true
+
+    customQuotas:
+      {{- toYaml .Values.customQuotas | nindent 6 }}
+
+    authToken: "{{ .Values.authToken }}"
+
+    logger:
+      system:
+        level: info
+        writer: file
+        settings: {name: iam.log, size: 100, backups: 10, age: 7, path: /app/logs/}
+      api:
+        level: info
+        writer: file
+        settings: {name: iam_api.log, size: 100, backups: 10, age: 7, path: /app/logs/}
+      sql:
+        level: info
+        writer: file
+        settings: {name: iam_sql.log, size: 100, backups: 10, age: 7, path: /app/logs/}
+      audit:
+        level: info
+        writer: file
+        settings: {name: iam_audit.log, size: 500, backups: 20, age: 365, path: /app/logs/}
+      web:
+        level: info
+        writer: file
+        settings: {name: iam_web.log, size: 100, backups: 10, age: 7, path: /app/logs/}
+      worker:
+        level: info
+        writer: file
+        settings: {name: iam_worker.log, size: 100, backups: 10, age: 7, path: /app/logs/}
+      component:
+        level: error
+        writer: file
+        settings: {name: iam_component.log, size: 100, backups: 10, age: 7, path: /app/logs/}
